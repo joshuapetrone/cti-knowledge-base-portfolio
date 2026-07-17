@@ -1,0 +1,178 @@
+"""
+scripts/validate_data_quality.py
+
+Automated schema/data-quality validation across everything in the
+structured store. For each table, checks type-appropriate rules on every
+record (valid IP/domain/URL/hash format, CVE ID pattern and CVSS range,
+MITRE technique ID pattern, recognized severity values, parseable dates)
+and reports a pass rate, plus a CSV of every failing record so specific
+bad rows can be investigated rather than just trusting an aggregate number.
+
+Usage:
+    python scripts/validate_data_quality.py
+    python scripts/validate_data_quality.py --fail-under 90
+
+Exit code: 0 if the overall pass rate meets --fail-under, 1 otherwise.
+"""
+import argparse
+import csv
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from storage.structured_store import get_connection
+
+IP_RE        = re.compile(r"^(\d{1,3}\.){3}\d{1,3}$")
+DOMAIN_RE    = re.compile(r"^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$")
+MD5_RE       = re.compile(r"^[a-fA-F0-9]{32}$")
+SHA256_RE    = re.compile(r"^[a-fA-F0-9]{64}$")
+CVE_RE       = re.compile(r"^CVE-\d{4}-\d{4,}$")
+TECHNIQUE_RE = re.compile(r"^T\d{4}(\.\d{3})?$")
+VALID_SEVERITIES = {"critical", "high", "medium", "low"}
+
+
+def is_parseable_date(value: str) -> bool:
+    if not value:
+        return True  # nullable dates are allowed; only malformed ones fail
+    try:
+        datetime.fromisoformat(value.replace("Z", ""))
+        return True
+    except ValueError:
+        return False
+
+
+def validate_ioc(row) -> list:
+    errors = []
+    ioc_type = (row["ioc_type"] or "").lower()
+    value = row["ioc_value"] or ""
+
+    if not value.strip():
+        errors.append("empty ioc_value")
+    elif ioc_type == "ip" and not IP_RE.match(value):
+        errors.append(f"malformed IP: {value}")
+    elif ioc_type == "domain" and not DOMAIN_RE.match(value):
+        errors.append(f"malformed domain: {value}")
+    elif ioc_type == "url" and not (value.startswith("http://") or value.startswith("https://")):
+        errors.append(f"URL missing scheme: {value}")
+    elif ioc_type == "md5" and not MD5_RE.match(value):
+        errors.append(f"malformed md5: {value}")
+    elif ioc_type == "sha256" and not SHA256_RE.match(value):
+        errors.append(f"malformed sha256: {value}")
+
+    if not (row["source"] or "").strip():
+        errors.append("missing source")
+
+    severity = (row["severity"] or "").lower()
+    if severity and severity not in VALID_SEVERITIES:
+        errors.append(f"unrecognized severity: {row['severity']}")
+
+    if not is_parseable_date(row["date_added"]):
+        errors.append(f"unparseable date_added: {row['date_added']}")
+
+    return errors
+
+
+def validate_cve(row) -> list:
+    errors = []
+    cve_id = row["cve_id"] or ""
+    if not CVE_RE.match(cve_id):
+        errors.append(f"malformed CVE ID: {cve_id}")
+
+    score = row["cvss_score"]
+    if score is not None and not (0.0 <= score <= 10.0):
+        errors.append(f"CVSS out of range: {score}")
+
+    severity = (row["severity"] or "").lower()
+    if severity and severity not in VALID_SEVERITIES:
+        errors.append(f"unrecognized severity: {row['severity']}")
+
+    if not is_parseable_date(row["published"]):
+        errors.append(f"unparseable published date: {row['published']}")
+
+    return errors
+
+
+def validate_technique(row) -> list:
+    errors = []
+    tid = row["technique_id"] or ""
+    if not TECHNIQUE_RE.match(tid):
+        errors.append(f"malformed technique ID: {tid}")
+    if not (row["name"] or "").strip():
+        errors.append("missing name")
+    return errors
+
+
+def run_validation(conn, table: str, id_field: str, validator) -> tuple:
+    cursor = conn.cursor()
+    cursor.execute(f"SELECT * FROM {table}")
+    rows = cursor.fetchall()
+    total = len(rows)
+    failures = []
+    for row in rows:
+        errors = validator(row)
+        if errors:
+            failures.append({"table": table, "id": row[id_field], "errors": "; ".join(errors)})
+    return total, failures
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Validate data quality across the structured store.")
+    parser.add_argument("--fail-under", type=float, default=95.0,
+                         help="Overall pass rate percentage below which the script exits non-zero (default: 95)")
+    parser.add_argument("--output", default="data/validation_failures.csv",
+                         help="Where to write the CSV of failing records")
+    args = parser.parse_args()
+
+    conn = get_connection()
+
+    checks = [
+        ("iocs", "id", validate_ioc),
+        ("cves", "cve_id", validate_cve),
+        ("mitre_techniques", "technique_id", validate_technique),
+    ]
+
+    all_failures = []
+    grand_total = 0
+    grand_failed = 0
+
+    print("\nData quality validation")
+    print("=" * 72)
+    print(f"{'TABLE':<20} {'RECORDS':<10} {'FAILED':<10} PASS RATE")
+    print("-" * 72)
+
+    for table, id_field, validator in checks:
+        total, failures = run_validation(conn, table, id_field, validator)
+        grand_total += total
+        grand_failed += len(failures)
+        all_failures.extend(failures)
+        pass_rate = round((1 - len(failures) / total) * 100, 2) if total else 100.0
+        print(f"{table:<20} {total:<10} {len(failures):<10} {pass_rate}%")
+
+    conn.close()
+
+    overall_rate = round((1 - grand_failed / grand_total) * 100, 2) if grand_total else 100.0
+    print("=" * 72)
+    print(f"OVERALL: {grand_total} records checked, {grand_failed} failed, {overall_rate}% pass rate")
+
+    if all_failures:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=["table", "id", "errors"])
+            writer.writeheader()
+            writer.writerows(all_failures)
+        print(f"Failing records written to {out_path}")
+
+    if overall_rate < args.fail_under:
+        print(f"RESULT: FAIL \u2014 pass rate {overall_rate}% is below the {args.fail_under}% threshold.\n")
+        sys.exit(1)
+    else:
+        print(f"RESULT: PASS \u2014 pass rate {overall_rate}% meets the {args.fail_under}% threshold.\n")
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,64 @@
+/* ============================================================
+   CTI Knowledge Base — Analyst Portal theme
+   Visual-only restyle. No selectors added/removed vs. the
+   original stylesheet — same hooks, new palette + polish.
+   ============================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+.stApp { background-color: #0a0d16 !important; color: #e6e9f0 !important; font-family: 'Inter', sans-serif !important; }
+.stApp > header { background-color: #11151f !important; }
+section[data-testid="stSidebar"] { background-color: #0d111a !important; border-right: 1px solid #1c212e !important; }
+.stTabs [data-baseweb="tab-list"] { background-color: transparent !important; border-bottom: 1px solid #1c212e !important; gap: 4px !important; }
+.stTabs [data-baseweb="tab"] { background-color: transparent !important; color: #7c8598 !important; font-family: 'Inter', sans-serif !important; font-weight: 600 !important; padding: 12px 20px !important; }
+.stTabs [aria-selected="true"] { color: #2dd4bf !important; border-bottom: 2px solid #2dd4bf !important; background-color: transparent !important; }
+.stTabs [data-baseweb="tab-panel"] { background-color: #0a0d16 !important; padding-top: 24px !important; }
+
+[data-testid="metric-container"] { background: #11151f !important; border: 1px solid #1c212e !important; border-radius: 14px !important; padding: 20px !important; box-shadow: 0 1px 2px rgba(0,0,0,0.3) !important; }
+[data-testid="metric-container"] label { color: #7c8598 !important; font-family: 'Inter', sans-serif !important; font-size: 11px !important; text-transform: uppercase !important; letter-spacing: 1px !important; }
+[data-testid="metric-container"] [data-testid="stMetricValue"] { font-family: 'Inter', sans-serif !important; font-weight: 800 !important; font-size: 34px !important; color: #2dd4bf !important; }
+
+.stButton > button { background: #12161f !important; color: #e6e9f0 !important; border: 1px solid #232838 !important; border-radius: 8px !important; font-family: 'Inter', sans-serif !important; font-weight: 600 !important; transition: all 0.15s ease !important; }
+.stButton > button:hover { border-color: #2dd4bf !important; color: #2dd4bf !important; }
+.stButton > button[kind="primary"] { background: linear-gradient(135deg, #0f4c4c, #0d9488) !important; border: none !important; color: white !important; }
+
+.stSelectbox > div > div { background: #12161f !important; border: 1px solid #232838 !important; color: #e6e9f0 !important; border-radius: 8px !important; font-family: 'Inter', sans-serif !important; }
+.stTextInput > div > div > input { background: #12161f !important; border: 1px solid #232838 !important; color: #e6e9f0 !important; border-radius: 8px !important; font-family: 'Inter', sans-serif !important; }
+.stTextInput > div > div > input:focus { border-color: #2dd4bf !important; }
+
+.streamlit-expanderHeader { background: #11151f !important; border: 1px solid #1c212e !important; border-radius: 10px !important; color: #e6e9f0 !important; font-family: 'Inter', sans-serif !important; font-size: 13px !important; }
+.streamlit-expanderContent { background: #0d111a !important; border: 1px solid #1c212e !important; border-top: none !important; border-radius: 0 0 10px 10px !important; }
+
+hr { border-color: #1c212e !important; }
+.stAlert { background: #11151f !important; border: 1px solid #1c212e !important; color: #e6e9f0 !important; border-radius: 10px !important; }
+[data-testid="stFileUploader"] { background: #0d111a !important; border: 1px dashed #232838 !important; border-radius: 12px !important; }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0d16; }
+::-webkit-scrollbar-thumb { background: #232838; border-radius: 3px; }
+
+section[data-testid="stSidebar"] .stMarkdown p { color: #e6e9f0 !important; font-family: 'Inter', sans-serif !important; font-size: 12px !important; }
+section[data-testid="stSidebar"] .stButton > button { font-size: 12px !important; }
+
+code { background: #171c28 !important; color: #2dd4bf !important; border-radius: 4px !important; font-family: 'Inter', sans-serif !important; font-size: 11px !important; }
+
+/* ============================================================
+   Additive polish for the filter bars / new widgets used by the
+   reorganized tabs (bordered containers, sliders, radio, tabs
+   spacing). Nothing above this line was touched or removed.
+   ============================================================ */
+[data-testid="stVerticalBlockBorderWrapper"] { background: #0d111a !important; border: 1px solid #1c212e !important; border-radius: 12px !important; padding: 6px 10px !important; margin-bottom: 18px !important; }
+
+.stSlider label, .stSelectSlider label, .stRadio label, .stTextInput label, .stSelectbox label {
+    color: #7c8598 !important; font-family: 'Inter', sans-serif !important; font-size: 11px !important;
+    text-transform: uppercase !important; letter-spacing: 0.5px !important;
+}
+
+.stSlider [data-baseweb="slider"] [role="slider"] { background-color: #2dd4bf !important; border-color: #2dd4bf !important; }
+.stSlider [data-testid="stTickBarMin"], .stSlider [data-testid="stTickBarMax"] { color: #7c8598 !important; font-family: 'Inter', sans-serif !important; font-size: 10px !important; }
+.stSlider div[data-baseweb="slider"] > div > div { background: #2dd4bf !important; }
+
+.stRadio [role="radiogroup"] label { color: #e6e9f0 !important; font-family: 'Inter', sans-serif !important; font-size: 12px !important; text-transform: none !important; letter-spacing: normal !important; }
+
+[data-testid="stExpander"] { margin-bottom: 8px !important; }
+
+.stTabs { margin-bottom: 4px !important; }

@@ -1,0 +1,55 @@
+"""
+scripts/check_freshness.py
+
+Formal freshness acceptance test for the six ingestion sources. Flags any
+source whose most recent logged ingestion is older than the threshold, so
+"the data is fresh" is a checkable claim rather than an assumption.
+
+Usage:
+    python scripts/check_freshness.py
+    python scripts/check_freshness.py --threshold-hours 24
+
+Exit code: 0 if every source is within the threshold, 1 otherwise (so this
+can also be dropped into a CI job or scheduled task later if wanted).
+"""
+import argparse
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
+from storage.structured_store import get_freshness_report
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check ingestion freshness for all sources.")
+    parser.add_argument("--threshold-hours", type=float, default=48.0,
+                         help="Maximum allowed hours since last ingestion (default: 48)")
+    args = parser.parse_args()
+
+    report = get_freshness_report(threshold_hours=args.threshold_hours)
+
+    print(f"\nFreshness check (threshold: {args.threshold_hours}h)")
+    print("=" * 72)
+    print(f"{'SOURCE':<12} {'STATUS':<6} {'HOURS SINCE LAST INGEST':<26} NOTE")
+    print("-" * 72)
+
+    all_pass = True
+    for row in report:
+        if row["status"] != "PASS":
+            all_pass = False
+        hours = f"{row['hours_since']}h" if row["hours_since"] is not None else "N/A"
+        print(f"{row['source'].upper():<12} {row['status']:<6} {hours:<26} {row['reason']}")
+
+    print("=" * 72)
+    if all_pass:
+        print(f"RESULT: PASS \u2014 all {len(report)} sources ingested within the last {args.threshold_hours} hours.\n")
+    else:
+        failed = [r["source"] for r in report if r["status"] != "PASS"]
+        print(f"RESULT: FAIL \u2014 stale or missing sources: {', '.join(failed)}\n")
+
+    sys.exit(0 if all_pass else 1)
+
+
+if __name__ == "__main__":
+    main()
